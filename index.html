@@ -1,0 +1,348 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Privacy-Coin Watcher — Monero & Other Privacy Coins (No Keys)</title>
+  <style>
+    body{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;margin:0;background:#f6f8fb;color:#111}
+    .wrap{max-width:1100px;margin:28px auto;padding:20px}
+    .card{background:#fff;border-radius:10px;padding:16px;box-shadow:0 1px 6px rgba(10,20,40,0.06);margin-bottom:16px}
+    label{display:block;margin:8px 0 6px;font-size:13px;color:#333}
+    input[type=text], input[type=number], select{width:100%;padding:10px;border-radius:8px;border:1px solid #e6e9ee;font-size:14px;box-sizing:border-box}
+    button{background:#0b5cff;color:#fff;border:0;padding:9px 12px;border-radius:8px;font-weight:600;cursor:pointer}
+    button.secondary{background:#eef2ff;color:#0b3d91;border:1px solid #e1e7ff}
+    .muted{color:#666;font-size:13px}
+    pre{background:#f3f4f6;padding:10px;border-radius:6px;overflow:auto;font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", "Courier New", monospace}
+    .log{max-height:420px;overflow:auto;border:1px solid #eef1f6;padding:10px;border-radius:8px;background:#fbfcfe}
+    .row{display:flex;gap:10px;flex-wrap:wrap}
+    .col{flex:1}
+    .found{background:#eaffef;border-left:4px solid #0a7a3a;padding:10px;border-radius:6px;margin-top:10px}
+    .warn{color:#b21;font-weight:700}
+    .grid{display:grid;grid-template-columns:1fr 360px;gap:16px}
+    @media (max-width:980px){.grid{grid-template-columns:1fr}}
+    .donation{display:flex;gap:8px;align-items:center;margin-top:8px}
+    .donation input{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, "Roboto Mono", "Courier New", monospace}
+    .small{font-size:13px;color:#0b5cff;text-decoration:none}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h2 style="margin:0 0 8px 0">Privacy-Coin Watcher — Public Explorer Poller</h2>
+      <p class="muted" style="margin:0 0 10px 0">Enter an address or transaction id for supported privacy coins. This page will attempt to query public explorers for any visible mentions. Privacy-focused addresses (shielded/stealth) often cannot be observed publicly. Do not paste private keys or view keys.</p>
+
+      <label for="coin">Coin / Network</label>
+      <select id="coin">
+        <option value="monero">Monero (XMR)</option>
+        <option value="zcash">Zcash (ZEC)</option>
+        <option value="dash">Dash (DASH)</option>
+        <option value="beam">Beam (BEAM)</option>
+        <option value="grin">Grin (GRIN)</option>
+        <option value="pirate">Pirate Chain (ARRR)</option>
+      </select>
+
+      <label for="queryType" style="margin-top:8px">Query type</label>
+      <select id="queryType">
+        <option value="address">Address</option>
+        <option value="tx">Transaction ID</option>
+        <option value="block">Block height / hash</option>
+      </select>
+
+      <label for="queryInput" style="margin-top:8px">Address / TXID / Block</label>
+      <input id="queryInput" type="text" placeholder="Enter address or txid" />
+
+      <div style="height:8px"></div>
+
+      <div class="row" style="margin-bottom:8px">
+        <div class="col">
+          <label for="interval">Poll interval (seconds)</label>
+          <input id="interval" type="number" value="20" min="5" />
+        </div>
+        <div style="width:180px">
+          <label for="maxAttempts">Stop after (attempts)</label>
+          <select id="maxAttempts">
+            <option value="0">0 — never stop</option>
+            <option value="10">10</option>
+            <option value="30" selected>30</option>
+            <option value="100">100</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button id="startBtn">Start</button>
+        <button id="stopBtn" class="secondary" disabled>Stop</button>
+        <button id="clearBtn" class="secondary">Clear log</button>
+      </div>
+
+      <div style="height:12px"></div>
+
+      <div class="muted">Status: <span id="status">idle</span></div>
+
+      <div style="height:12px"></div>
+
+      <div class="muted">Log</div>
+      <div class="log" id="log"></div>
+
+      <div id="foundBox" style="display:none" class="found"></div>
+    </div>
+
+    <aside class="grid">
+      <div class="card">
+        <h3 style="margin-top:0">Supported networks & notes</h3>
+        <ul class="muted">
+          <li><strong>Monero (XMR)</strong>: addresses and txids are generally private; public explorers rarely reveal inbound amounts without view keys. This poller can try explorer endpoints for mentions (useful only when data was published).</li>
+          <li><strong>Zcash (ZEC)</strong>: t-addresses (transparent) are publicly visible; z-addresses (shielded) are private and require view keys. This tool only queries public explorer endpoints.</li>
+          <li><strong>Dash (DASH)</strong>: standard addresses are queryable; PrivateSend mixing obscures linkage.</li>
+          <li><strong>Beam / Grin / Pirate Chain</strong>: design varies; many operations are private by default and will not appear on public explorers unless service operators publish them.</li>
+        </ul>
+
+        <h4 style="margin-top:10px">How to use</h4>
+        <ol class="muted">
+          <li>Choose coin and query type (address/tx/block).</li>
+          <li>Enter the value and press Start. The page will poll configured explorers and show any results it finds.</li>
+          <li>If nothing is found, it usually means the data is not published publicly (privacy preserved).</li>
+        </ol>
+
+        <h4 style="margin-top:10px">Privacy reminder</h4>
+        <div class="muted">Never paste private spend/view keys into web pages. This tool runs in your browser and does not send inputs to a server unless you modify it locally.</div>
+      </div>
+
+      <div class="card">
+        <h3 style="margin-top:0">Explorer endpoints (configurable)</h3>
+        <p class="muted">Operators can update or extend endpoints in the code. The built-in list is heuristic and may include endpoints that return CORS errors in some browsers.</p>
+        <div class="muted" style="margin-top:8px">Common explorers used:</div>
+        <ul class="muted">
+          <li>Monero: xmrchain.net, moneroblocks.info, moneroexplorer.com</li>
+          <li>Zcash: blockchair.com/zcash, explorer.zcha.in</li>
+          <li>Dash: insight.dash.org, chainz.cryptoid.info</li>
+          <li>Pirate Chain: chainz.cryptoid.info/arrr</li>
+        </ul>
+
+        <h3 style="margin-top:12px">Support the developer</h3>
+        <div class="muted">If you find this tool useful, you can support the developer with Dogecoin:</div>
+        <div class="donation">
+          <input id="dogeAddr" readonly value="DCJhkbGSPNjr38eYXqRBf8sVn8fdGoNWAj" />
+          <button id="copyBtn" class="secondary">Copy</button>
+          <a id="donateLink" class="small" href="dogecoin:DCJhkbGSPNjr38eYXqRBf8sVn8fdGoNWAj" target="_blank" rel="noopener">Open wallet</a>
+        </div>
+        <div style="height:8px"></div>
+        <a id="explorerDoge" class="small" href="https://dogechain.info/address/DCJhkbGSPNjr38eYXqRBf8sVn8fdGoNWAj" target="_blank" rel="noopener">View on Doge explorer</a>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const coinEl = document.getElementById('coin');
+    const queryTypeEl = document.getElementById('queryType');
+    const queryInput = document.getElementById('queryInput');
+    const intervalEl = document.getElementById('interval');
+    const maxAttemptsEl = document.getElementById('maxAttempts');
+    const startBtn = document.getElementById('startBtn');
+    const stopBtn = document.getElementById('stopBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const logEl = document.getElementById('log');
+    const statusEl = document.getElementById('status');
+    const foundBox = document.getElementById('foundBox');
+    const dogeAddrInput = document.getElementById('dogeAddr');
+    const copyBtn = document.getElementById('copyBtn');
+
+    let stopping = false;
+    let attempts = 0;
+    let maxAttempts = 0;
+
+    const endpoints = {
+      monero: {
+        address: [
+          'https://xmrchain.net/address/{q}',
+          'https://xmrchain.net/api/address/{q}',
+          'https://moneroblocks.info/address/{q}',
+          'https://moneroexplorer.com/address/{q}',
+          'https://explorer.xmr.pm/address/{q}',
+          'https://xmrchain.net/txs?address={q}'
+        ],
+        tx: [
+          'https://xmrchain.net/tx/{q}',
+          'https://xmrchain.net/api/tx/{q}',
+          'https://moneroblocks.info/tx/{q}',
+          'https://moneroexplorer.com/tx/{q}',
+          'https://explorer.xmr.pm/tx/{q}'
+        ],
+        block: [
+          'https://xmrchain.net/block/{q}',
+          'https://xmrchain.net/api/block/{q}',
+          'https://moneroblocks.info/block/{q}'
+        ]
+      },
+      zcash: {
+        address: [
+          'https://explorer.zcha.in/addresses/{q}',
+          'https://zcash.blockexplorer.com/address/{q}',
+          'https://blockchair.com/zcash/address/{q}'
+        ],
+        tx: [
+          'https://explorer.zcha.in/transactions/{q}',
+          'https://zcash.blockexplorer.com/tx/{q}',
+          'https://blockchair.com/zcash/transaction/{q}'
+        ],
+        block: [
+          'https://explorer.zcha.in/block/{q}',
+          'https://blockchair.com/zcash/block/{q}'
+        ]
+      },
+      dash: {
+        address: [
+          'https://insight.dash.org/insight/address/{q}',
+          'https://chainz.cryptoid.info/dash/address.dws?{q}.htm'
+        ],
+        tx: [
+          'https://insight.dash.org/insight/tx/{q}',
+          'https://chainz.cryptoid.info/dash/tx.dws?{q}.htm'
+        ],
+        block: [
+          'https://insight.dash.org/insight/block/{q}'
+        ]
+      },
+      beam: {
+        address: [
+          'https://explorer.beam.mw/address/{q}'
+        ],
+        tx: [
+          'https://explorer.beam.mw/tx/{q}'
+        ],
+        block: [
+          'https://explorer.beam.mw/block/{q}'
+        ]
+      },
+      grin: {
+        address: [
+          'https://grinexplorer.net/addresses/{q}'
+        ],
+        tx: [
+          'https://grinexplorer.net/tx/{q}'
+        ],
+        block: [
+          'https://grinexplorer.net/block/{q}'
+        ]
+      },
+      pirate: {
+        address: [
+          'https://chainz.cryptoid.info/arrr/address.dws?{q}.htm'
+        ],
+        tx: [
+          'https://chainz.cryptoid.info/arrr/tx.dws?{q}.htm'
+        ],
+        block: [
+          'https://chainz.cryptoid.info/arrr/block.dws?{q}.htm'
+        ]
+      }
+    };
+
+    function appendLog(text){
+      const d = document.createElement('div');
+      d.textContent = `[${new Date().toLocaleTimeString()}] ${text}`;
+      logEl.prepend(d);
+    }
+
+    function markFound(info){
+      foundBox.style.display = 'block';
+      foundBox.innerHTML = `<strong>Potential data found</strong><div class="muted" style="margin-top:6px">${escapeHtml(info)}</div>`;
+      appendLog('FOUND: ' + info);
+      statusEl.textContent = 'found';
+    }
+
+    function escapeHtml(s){ return (''+s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+    async function tryEndpoint(url){
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(()=>controller.abort(), 8000);
+        const res = await fetch(url, {method:'GET', mode:'cors', signal: controller.signal});
+        clearTimeout(timeout);
+        if(!res.ok) return {ok:false, status:res.status};
+        const ct = res.headers.get('content-type') || '';
+        if(ct.includes('application/json')){
+          const j = await res.json();
+          const s = JSON.stringify(j);
+          if(s.length > 200 && !/not found|error|no results|404/i.test(s)) return {ok:true, body:s, url};
+          return {ok:false, status:'json-empty', body:s};
+        } else {
+          const text = await res.text();
+          if(text.length > 200 && !/not found|error|404/i.test(text.toLowerCase())) return {ok:true, body:text, url};
+          return {ok:false, status:'html-empty'};
+        }
+      } catch(e){
+        return {ok:false, status:'err', err:e && e.name ? e.name : String(e)};
+      }
+    }
+
+    async function pollOnce(coin, q, type){
+      appendLog('Attempt ' + (attempts+1) + ' — scanning for ' + q + ' on ' + coin + ' (' + type + ')');
+      const list = (endpoints[coin] && endpoints[coin][type]) ? endpoints[coin][type] : [];
+      for(const p of list){
+        if(stopping) return null;
+        const url = p.replace('{q}', encodeURIComponent(q));
+        appendLog('Querying ' + url);
+        const res = await tryEndpoint(url);
+        if(res.ok){
+          markFound(`Endpoint: ${res.url}`);
+          const snippet = res.body.slice(0,2000);
+          markFound(`Snippet: ${escapeHtml(snippet)}`);
+          return {found:true, url:res.url, snippet};
+        } else {
+          appendLog(`No data from ${url} — ${res.status || ''}`);
+        }
+        await new Promise(r=>setTimeout(r, 250));
+      }
+      return {found:false};
+    }
+
+    async function startWatching(){
+      const coin = coinEl.value;
+      const type = queryTypeEl.value;
+      const q = queryInput.value.trim();
+      if(!q){ alert('Enter an address, txid, or block identifier'); return; }
+      attempts = 0;
+      maxAttempts = Number(maxAttemptsEl.value) || 0;
+      stopping = false;
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      foundBox.style.display = 'none';
+      statusEl.textContent = 'running';
+      appendLog('Started watching ' + q + ' on ' + coin);
+      const intervalMs = Math.max(5000, Number(intervalEl.value||20)*1000);
+      while(!stopping){
+        attempts++;
+        const res = await pollOnce(coin, q, type);
+        if(res && res.found) break;
+        if(maxAttempts>0 && attempts>=maxAttempts){
+          appendLog('Reached max attempts (' + maxAttempts + '), stopping.');
+          break;
+        }
+        await new Promise(r=>setTimeout(r, intervalMs));
+      }
+      startBtn.disabled = false;
+      stopBtn.disabled = true;
+      statusEl.textContent = stopping ? 'stopped' : 'idle';
+      appendLog('Watcher finished.');
+    }
+
+    startBtn.addEventListener('click', () => { if(statusEl.textContent === 'running') return; startWatching(); });
+    stopBtn.addEventListener('click', () => { stopping = true; stopBtn.disabled = true; appendLog('Stop requested by user'); statusEl.textContent = 'stopping'; });
+    clearBtn.addEventListener('click', () => { logEl.innerHTML = ''; foundBox.style.display='none'; statusEl.textContent='idle'; });
+
+    copyBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(dogeAddrInput.value);
+        appendLog('Dogecoin address copied to clipboard');
+        copyBtn.textContent = 'Copied';
+        setTimeout(()=>copyBtn.textContent = 'Copy', 2000);
+      } catch (e) {
+        appendLog('Copy failed');
+      }
+    });
+  </script>
+</body>
+</html>
